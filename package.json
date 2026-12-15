@@ -1,6 +1,6 @@
 {
   "name": "station-sim",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Simulated amateur-radio station for tests: DeviceClass3 / qro.cz controllers, FlexRadio (SmartSDR API), HTTP test service, control page",
   "license": "GPL-2.0-only",
   "main": "src/index.js",

@@ -22,6 +22,10 @@ npm run sim                       # sim.config.json
 npm run sim -- --config my.json   # own station
 ```
 
+As a child process (SSA² does this): `child_process.fork('src/cli.js', ['--config', file])`. The process sends
+`{type:'ready', devices:[{name, port}], radios:[{id, port}], control}` (or `{type:'error', message}` and exits 1)
+and stops when the parent disconnects.
+
 Default addresses (all on 127.0.0.1, change them in `sim.config.json`):
 
 | Part | Address | Notes |
