@@ -1,0 +1,30 @@
+{
+  "name": "station-sim",
+  "version": "0.1.0",
+  "description": "Simulated amateur-radio station for tests: DeviceClass3 / qro.cz controllers, FlexRadio (SmartSDR API), HTTP test service, control page",
+  "license": "GPL-2.0-only",
+  "main": "src/index.js",
+  "bin": {
+    "station-sim": "src/cli.js"
+  },
+  "files": [
+    "src",
+    "public",
+    "sim.config.json",
+    "LICENSE"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "sim": "node src/cli.js",
+    "test": "node --test \"test/*.test.js\""
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/dm5xx/station-sim.git"
+  },
+  "dependencies": {
+    "ws": "^8.23.2"
+  }
+}

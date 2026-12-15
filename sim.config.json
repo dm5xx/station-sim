@@ -1,0 +1,62 @@
+{
+  "host": "127.0.0.1",
+  "control": { "port": 5900 },
+  "dc3": [
+    {
+      "name": "REMOTIUS", "kind": "caesar", "port": 5901,
+      "settings": {
+        "banks": 5,
+        "titles": ["TX Antenna", "RX Antenna", "BPF", "Amplifier", "Aux"],
+        "labels": [
+          [["Yagi", "10m"], ["Yagi", "15m"], ["Yagi", "20m"], ["Dipole", "40m"], ["Vertical", "80m"], ["Inv-L", "160m"]],
+          [["K9AY", "RX"], ["Beverage", "NE"], ["Beverage", "SW"], ["Loop", "RX"]],
+          [["BPF", "160"], ["BPF", "80"], ["BPF", "40"], ["BPF", "20"], ["BPF", "15"], ["BPF", "10"]],
+          [["PA", "On"], ["PA", "Bypass"]],
+          []
+        ],
+        "groups": [[63], [15], [63], [3], []],
+        "ptts": [{ "gpio": 39, "bank": 0 }]
+      }
+    },
+    {
+      "name": "K9AY", "kind": "porcellus", "port": 5902,
+      "settings": { "banks": 1, "groups": [[127]], "ptts": [{ "gpio": 39, "bank": 0 }] }
+    },
+    {
+      "name": "RX10", "kind": "porcellus", "port": 5903, "pttConnected": false,
+      "settings": { "banks": 2, "ptts": [{ "gpio": 39, "bank": 0 }] }
+    },
+    {
+      "name": "WT32", "kind": "caesar", "port": 5904,
+      "settings": { "banks": 2, "titles": ["Relay A", "Relay B"] }
+    },
+    {
+      "name": "OLI16", "kind": "porcellus", "port": 5905,
+      "settings": { "banks": 1, "groups": [[255, 65280]] }
+    },
+    {
+      "name": "LOCKBOX", "kind": "caesar", "port": 5906,
+      "settings": {
+        "banks": 2, "titles": ["Radio 1", "Radio 2"], "lockToBank": 1,
+        "innerBankLock": true, "innerLocks": [[0, 0, 1]],
+        "ptts": [{ "gpio": 39, "bank": 0 }, { "gpio": 36, "bank": 1 }]
+      }
+    }
+  ],
+  "flex": {
+    "radios": [
+      { "id": 1, "port": 4992, "name": "FLEX-SIM", "slices": [{ "hz": 14200000, "mode": "USB" }, { "hz": 7050000, "mode": "CW" }] }
+    ],
+    "discovery": { "enabled": false, "address": "255.255.255.255", "port": 4992 }
+  },
+  "web": {
+    "port": 5910,
+    "routes": {
+      "/ok": { "status": 200, "json": { "ok": true, "temp": 42, "state": "ready" } },
+      "/text": { "status": 200, "text": "AMP READY" },
+      "/slow": { "status": 200, "json": { "ok": true }, "delayMs": 3000 },
+      "/fail": { "status": 500, "text": "error" },
+      "/down": { "unreachable": true }
+    }
+  }
+}
