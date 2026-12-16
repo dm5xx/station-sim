@@ -5,6 +5,7 @@ const REJECTED = '{"Status": "Rejected"}';
 const OK = '{"Status": "OK"}';
 const LOCKING = on => `{"Lockingstatus": ${on ? 1 : 0}}`;
 const RESET_DELAY_MS = 3000;  // DeviceApi::kResetDelayMs
+const API_VERSION = '1.0';  // DeviceApi::kApiVersion (contract/dc3-api.json of DeviceClass3)
 
 /** StringView::toUnsigned: 1-10 digits only, value <= max; anything else is invalid (null). */
 function number(text, max) {
@@ -18,15 +19,20 @@ const notFound = () => ({ status: 404, contentType: 'text/plain', body: '' });
 
 /**
  * One device's v1 API on top of a BankModel and a PttMonitor.
- * Hooks: broadcast(text) to every WebSocket client, restart() after "/Reset" or "R".
+ * Hooks: broadcast(text) to every WebSocket client, restart() after "/Reset" or "R", baseIpPort() for /ESPStatus.
+ * apiVersion: "<major>.<minor>" reported in /ESPStatus (DeviceApi::kApiVersion, DC3 >= API 1.0); null = firmware
+ * before 1.0 (porcellus, DeviceClass v1): no ApiVersion, and /ESPStatus unlocks the device (v1
+ * Base_ESP32StatusHandler, see DeviceApi.cpp). Platform fields (FreeHeap, SDK, ...) are not simulated.
  */
 class Dc3Protocol {
-  constructor(model, ptt, { broadcast, restart, clientCount }) {
+  constructor(model, ptt, { broadcast, restart, clientCount, baseIpPort = () => '', apiVersion = API_VERSION }) {
     this.model = model;
     this.ptt = ptt;
     this.broadcast = broadcast;
     this.restart = restart;
     this.clientCount = clientCount;
+    this.baseIpPort = baseIpPort;
+    this.apiVersion = apiVersion;
     this.reject = false;  // simulation: refuse every switching command as the model would on a rule violation
   }
 
@@ -51,6 +57,7 @@ class Dc3Protocol {
     if (path === '/Lock') { m.deviceLocked = true; return json(LOCKING(true)); }
     if (path === '/UnLock') { m.deviceLocked = false; return json(LOCKING(false)); }
     if (path === '/Reset') { this.restart(RESET_DELAY_MS); return json(OK); }
+    if (path === '/ESPStatus') return json(this.#espStatus());
     if (!m.deviceLocked && path.startsWith('/LIG')) {
       const rule = number(seg[2], 2), off = number(seg[3], 1);
       if (rule === null || off === null) return json(REJECTED);
@@ -58,6 +65,14 @@ class Dc3Protocol {
       return json(OK);
     }
     return notFound();
+  }
+
+  #espStatus() {
+    if (this.apiVersion === null) {
+      this.model.deviceLocked = false;  // v1: the status page also unlocked the device
+      return `{"Dev":"Impero","BaseIPPort":${JSON.stringify(this.baseIpPort())}}`;
+    }
+    return `{"Dev":"Impero","ApiVersion":${JSON.stringify(this.apiVersion)},"BaseIPPort":${JSON.stringify(this.baseIpPort())}}`;
   }
 
   /** WebSocket text from a client; replies go out as broadcasts (as the firmware). */
@@ -108,4 +123,4 @@ class Dc3Protocol {
   }
 }
 
-module.exports = { Dc3Protocol, REJECTED, OK, LOCKING, number };
+module.exports = { Dc3Protocol, REJECTED, OK, LOCKING, number, API_VERSION };

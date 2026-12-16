@@ -5,7 +5,7 @@ const { EventEmitter } = require('node:events');
 const { WebSocketServer } = require('ws');
 const { BankModel } = require('./BankModel');
 const { PttMonitor } = require('./PttMonitor');
-const { Dc3Protocol } = require('./Dc3Protocol');
+const { Dc3Protocol, API_VERSION } = require('./Dc3Protocol');
 
 const WS_PATH = '/xxws';
 const MAX_WS_CLIENTS = 8;  // MongooseServer Options::maxWsClients
@@ -17,7 +17,9 @@ const PREFLIGHT = { ...CORS, 'Access-Control-Allow-Methods': 'GET, POST, OPTIONS
  * subprotocol is echoed like Mongoose's mg_ws_upgrade), PTT push, optional UDP status beacon.
  * caesar devices also answer GET /api/settings and /api/info (read only, as far as SSA² needs labels).
  *
- * Simulation knobs: online, delayMs (every reply), reject (refuse switching), PTT press/release.
+ * Simulation knobs: online, delayMs (every reply), reject (refuse switching), PTT press/release, apiVersion
+ * (config "apiVersion": "<major>.<minor>" or null = firmware before API 1.0; default "1.0" for kind caesar, null for
+ * kind porcellus).
  * Events: 'change' (state for the sim page), 'log' ({dir, via, text}).
  */
 class Dc3Device extends EventEmitter {
@@ -42,12 +44,16 @@ class Dc3Device extends EventEmitter {
       broadcast: text => this.#broadcast(text),
       restart: ms => this.#restart(ms),
       clientCount: () => this.sockets.size,
+      baseIpPort: () => `${this.host}:${this.port}`,
+      apiVersion: config.apiVersion !== undefined ? config.apiVersion : (this.kind === 'porcellus' ? null : API_VERSION),
     });
     this.beacon = new StatusBeacon(this, config.beacon);
   }
 
   get online() { return this.server !== null; }
   get reject() { return this.protocol.reject; }
+  get apiVersion() { return this.protocol.apiVersion; }
+  set apiVersion(v) { this.protocol.apiVersion = v === null ? null : String(v); this.#changed(); }
   set reject(on) { this.protocol.reject = !!on; this.#changed(); }
 
   async start() {
@@ -103,7 +109,7 @@ class Dc3Device extends EventEmitter {
   snapshot() {
     return {
       name: this.name, kind: this.kind, host: this.host, port: this.port, online: this.online, delayMs: this.delayMs,
-      reject: this.reject, locked: this.model.deviceLocked, banks: this.model.banks, values: [...this.model.values],
+      reject: this.reject, apiVersion: this.apiVersion, locked: this.model.deviceLocked, banks: this.model.banks, values: [...this.model.values],
       titles: this.settings.titles, labels: this.settings.labels, groups: this.settings.groups,
       ptts: this.settings.ptts.map((p, i) => ({ bank: p.bank, pressed: this.ptt.active(i), busy: this.ptt.busy(i) })),
       pttConnected: this.ptt.connected, clients: this.sockets.size, beacon: this.beacon.enabled,

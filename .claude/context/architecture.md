@@ -3,7 +3,7 @@
 ```
 src/cli.js -> Station (src/Station.js: config validation, start/stop, snapshot)
   dc3/Dc3Device   http + ws(/xxws) server per device, delay/reject/online knobs, StatusBeacon (UDP, off by default)
-    dc3/Dc3Protocol  DeviceApi.cpp texts (handleHttp/handleWs), pure
+    dc3/Dc3Protocol  DeviceApi.cpp texts (handleHttp/handleWs, /ESPStatus + apiVersion), pure
     dc3/BankModel    BankModel.cpp rules, pure
     dc3/PttMonitor   PttMonitor.cpp, event driven (setTimeout for the hold time)
   flex/FlexRadio      TCP server per radio, interlock state machine, keepalive
@@ -21,3 +21,5 @@ src/cli.js -> Station (src/Station.js: config validation, start/stop, snapshot)
 ## Gotchas
 - Default test reporter on Node 26 is not TAP: use `--test-reporter=tap` when grepping results.
 - A missing public/index.html used to hang the request (stream error); the page is now read with readFile.
+- 2026-12-16 (v0.3.0): DC3 API versioning. /ESPStatus with ApiVersion (config/control `apiVersion`, null = before
+  1.0 = v1 unlock on /ESPStatus); contract copy test/contract (tools/sync-dc3-contract.js, `--check` in npm test).

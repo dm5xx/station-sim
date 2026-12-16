@@ -1,0 +1,240 @@
+{
+  "contract": "DeviceClass3 switching API (HTTP + WebSocket /xxws, port 59)",
+  "apiVersion": "1.0",
+  "source": "src/core/DeviceApi.cpp (DeviceApi::kApiVersion); history in CHANGELOG_API.md",
+  "device": {
+    "banks": 2,
+    "rules": "none",
+    "ptt": "none",
+    "locked": false
+  },
+  "rules": [
+    "http and ws are two independent sequences, each on a fresh device with all banks 0.",
+    "Steps run in order; a step sees the state the steps before it left.",
+    "http: 'body' = exact reply text; 'contains' = every listed text occurs in the reply (platform fields vary); neither = body not checked.",
+    "ws: 'replies' = every text the device sends to the clients after 'send', in order; [] = nothing is sent.",
+    "Paths are case sensitive. Version: major = breaking change, minor = addition."
+  ],
+  "http": [
+    {
+      "path": "/Get/",
+      "status": 200,
+      "body": "{\"B0\":0,\"B1\":0,\"LockStatus\":false,\"Interlock\":false}"
+    },
+    {
+      "path": "/Set1/5",
+      "status": 200,
+      "body": "{\"B0\":0,\"B1\":5,\"LockStatus\":false,\"Interlock\":false}"
+    },
+    {
+      "path": "/set0/3/1",
+      "status": 200,
+      "body": "{\"B0\":8,\"B1\":5,\"LockStatus\":false,\"Interlock\":false}"
+    },
+    {
+      "path": "/set0/3/0",
+      "status": 200,
+      "body": "{\"B0\":0,\"B1\":5,\"LockStatus\":false,\"Interlock\":false}"
+    },
+    {
+      "path": "/Set0/65535",
+      "status": 200,
+      "body": "{\"B0\":65535,\"B1\":5,\"LockStatus\":false,\"Interlock\":false}"
+    },
+    {
+      "path": "/Set0/0",
+      "status": 200,
+      "body": "{\"B0\":0,\"B1\":5,\"LockStatus\":false,\"Interlock\":false}"
+    },
+    {
+      "path": "/set0/20/1",
+      "status": 200,
+      "body": "{\"Status\": \"Rejected\"}"
+    },
+    {
+      "path": "/Set7/1",
+      "status": 200,
+      "body": "{\"Status\": \"Rejected\"}"
+    },
+    {
+      "path": "/set9/0/1",
+      "status": 200,
+      "body": "{\"Status\": \"Rejected\"}"
+    },
+    {
+      "path": "/Set0/abc",
+      "status": 200,
+      "body": "{\"Status\": \"Rejected\"}"
+    },
+    {
+      "path": "/Set0/70000",
+      "status": 200,
+      "body": "{\"Status\": \"Rejected\"}"
+    },
+    {
+      "path": "/Set0/-1",
+      "status": 200,
+      "body": "{\"Status\": \"Rejected\"}"
+    },
+    {
+      "path": "/get/",
+      "status": 404
+    },
+    {
+      "path": "/nothing",
+      "status": 404
+    },
+    {
+      "path": "/LIG/2/1",
+      "status": 200,
+      "body": "{\"Status\": \"OK\"}"
+    },
+    {
+      "path": "/LIG/2/0",
+      "status": 200,
+      "body": "{\"Status\": \"OK\"}"
+    },
+    {
+      "path": "/LIG/3/1",
+      "status": 200,
+      "body": "{\"Status\": \"Rejected\"}"
+    },
+    {
+      "path": "/ESPStatus",
+      "status": 200,
+      "contains": [
+        "\"Dev\":\"Impero\"",
+        "\"ApiVersion\":\"1.0\""
+      ]
+    },
+    {
+      "path": "/Lock",
+      "status": 200,
+      "body": "{\"Lockingstatus\": 1}"
+    },
+    {
+      "path": "/Set0/1",
+      "status": 404
+    },
+    {
+      "path": "/set0/0/1",
+      "status": 404
+    },
+    {
+      "path": "/LIG/0/1",
+      "status": 404
+    },
+    {
+      "path": "/Get/",
+      "status": 200,
+      "body": "{\"B0\":0,\"B1\":5,\"LockStatus\":true,\"Interlock\":false}"
+    },
+    {
+      "path": "/UnLock",
+      "status": 200,
+      "body": "{\"Lockingstatus\": 0}"
+    },
+    {
+      "path": "/Get/",
+      "status": 200,
+      "body": "{\"B0\":0,\"B1\":5,\"LockStatus\":false,\"Interlock\":false}"
+    },
+    {
+      "path": "/Reset",
+      "status": 200,
+      "body": "{\"Status\": \"OK\"}"
+    }
+  ],
+  "ws": [
+    {
+      "send": "S/0/3",
+      "replies": [
+        "{\"B0\":3,\"B1\":0,\"LockStatus\":false,\"Interlock\":false}"
+      ]
+    },
+    {
+      "send": "s/1/4/1",
+      "replies": [
+        "{\"B0\":3,\"B1\":16,\"LockStatus\":false,\"Interlock\":false}"
+      ]
+    },
+    {
+      "send": "G",
+      "replies": [
+        "{\"B0\":3,\"B1\":16,\"LockStatus\":false,\"Interlock\":false}"
+      ]
+    },
+    {
+      "send": "S/0/abc",
+      "replies": [
+        "{\"B0\":3,\"B1\":16,\"LockStatus\":false,\"Interlock\":false}"
+      ]
+    },
+    {
+      "send": "S/0/70000",
+      "replies": [
+        "{\"B0\":3,\"B1\":16,\"LockStatus\":false,\"Interlock\":false}"
+      ]
+    },
+    {
+      "send": "s/1/16/1",
+      "replies": [
+        "{\"B0\":3,\"B1\":16,\"LockStatus\":false,\"Interlock\":false}"
+      ]
+    },
+    {
+      "send": "S/9/1",
+      "replies": [
+        "{\"B0\":3,\"B1\":16,\"LockStatus\":false,\"Interlock\":false}"
+      ]
+    },
+    {
+      "send": "S",
+      "replies": []
+    },
+    {
+      "send": "s/0",
+      "replies": []
+    },
+    {
+      "send": "L/1",
+      "replies": [
+        "{\"Lockingstatus\": 1}"
+      ]
+    },
+    {
+      "send": "S/0/5",
+      "replies": [
+        "{\"B0\":3,\"B1\":16,\"LockStatus\":true,\"Interlock\":false}"
+      ]
+    },
+    {
+      "send": "s/1/5/1",
+      "replies": [
+        "{\"B0\":3,\"B1\":16,\"LockStatus\":true,\"Interlock\":false}"
+      ]
+    },
+    {
+      "send": "L/x",
+      "replies": []
+    },
+    {
+      "send": "L/0",
+      "replies": [
+        "{\"Lockingstatus\": 0}"
+      ]
+    },
+    {
+      "send": "s/1/4/0",
+      "replies": [
+        "{\"B0\":3,\"B1\":0,\"LockStatus\":false,\"Interlock\":false}"
+      ]
+    },
+    {
+      "send": "S/0/0",
+      "replies": [
+        "{\"B0\":0,\"B1\":0,\"LockStatus\":false,\"Interlock\":false}"
+      ]
+    }
+  ]
+}

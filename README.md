@@ -47,7 +47,10 @@ Real devices listen on port 59; the simulator uses one port per device instead.
 Texts and rules come from DeviceClass3 `src/core/DeviceApi.cpp`, `BankModel.cpp`, `PttMonitor.cpp`,
 `net/MongooseServer.cpp`:
 
-- HTTP: `/Get/`, `/Set<bank>/<value>`, `/set<bank>/<pin>/<0|1>`, `/Lock`, `/UnLock`, `/Reset`, `/LIG/<rule>/<0|1>`.
+- HTTP: `/Get/`, `/Set<bank>/<value>`, `/set<bank>/<pin>/<0|1>`, `/Lock`, `/UnLock`, `/Reset`, `/LIG/<rule>/<0|1>`,
+  `/ESPStatus` (`{"Dev":"Impero","ApiVersion":"1.0","BaseIPPort":"<host>:<port>"}`; platform fields are not
+  simulated). Device config `apiVersion`: default `"1.0"` for kind caesar, `null` for kind porcellus = firmware
+  before API 1.0: no `ApiVersion`, and `/ESPStatus` unlocks the device as in v1.
   Answers: status `{"B0":n,...,"LockStatus":b,"Interlock":b}`, `{"Status": "Rejected"}`, `{"Status": "OK"}`,
   `{"Lockingstatus": 1}`. While locked, `/Set..` is 404. Every reply carries the firmware's CORS headers.
 - WebSocket `/xxws` (the requested subprotocol, e.g. `cors`, is echoed): `G`, `S/<b>/<v>`, `s/<b>/<p>/<0|1>`,
@@ -55,6 +58,8 @@ Texts and rules come from DeviceClass3 `src/core/DeviceApi.cpp`, `BankModel.cpp`
 - PTT push: `{ "IsPTT": 1,\r\n"B":<bank>}` at press, `{ "IsPTT": 0,...}` 1000 ms after the last release.
   Switching is blocked only while pressed; banks without own PTT follow PTT 0.
 - Numbers are strict (digits only, in range); invalid input switches nothing.
+- The DeviceClass3 API contract (`contract/dc3-api.json`, API 1.0) is copied to `test/contract/` and played by
+  `test/contract.test.js`. Update the copy with `node tools/sync-dc3-contract.js [path to DeviceClass3]`; never edit it.
 - caesar devices also answer `GET /api/settings` (banks, titles, labels, groups, ...) and `GET /api/info`.
 
 ## Flex interlock model (SmartSDR API wiki `TCPIP-interlock.md`)
@@ -68,7 +73,7 @@ Discovery is off by default: on Windows a second program on UDP 4992 can disturb
 
 ## Control API
 
-`GET /api/state`; `POST /api/dc3/<name>` `{online, delayMs, reject, ptt:{index,pressed}, bank:{bank,value}}`;
+`GET /api/state`; `POST /api/dc3/<name>` `{online, delayMs, reject, apiVersion, ptt:{index,pressed}, bank:{bank,value}}`;
 `POST /api/flex/<id>` `{online, ptt, txSlice, slice:{index,hz,mode}, removeInterlock}`;
 `POST /api/web` `{online, route:{path,spec}, removeRoute, clearCalls}`; WebSocket `/live` pushes every change and
 a protocol log.
@@ -89,7 +94,7 @@ Set ports to `0` in a test config to get free ports (`device.port` holds the rea
 
 ## Tests
 
-`npm test` (node:test, real sockets on free ports).
+`npm test` (node:test, real sockets on free ports; first checks that the contract copy is unedited).
 
 ## Credits and license
 
