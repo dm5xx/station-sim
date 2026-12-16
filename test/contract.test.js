@@ -23,7 +23,8 @@ function checkHttp(step, reply) {
 }
 
 test('the contract copy is unchanged and matches the simulator version', () => {
-  assert.equal(crypto.createHash('sha256').update(bytes).digest('hex'), source.sha256, 'copy edited: run tools/sync-dc3-contract.js');
+  const lf = bytes.toString('utf8').replace(/\r\n/g, '\n');  // as tools/sync-dc3-contract.js: line ends do not count
+  assert.equal(crypto.createHash('sha256').update(lf).digest('hex'), source.sha256, 'copy edited: run tools/sync-dc3-contract.js');
   assert.equal(contract.apiVersion, API_VERSION);
   assert.ok(contract.http.length > 10 && contract.ws.length > 10);
 });

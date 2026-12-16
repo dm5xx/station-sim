@@ -13,7 +13,8 @@ const { execFileSync } = require('node:child_process');
 const ROOT = path.join(__dirname, '..');
 const COPY = path.join(ROOT, 'test', 'contract', 'dc3-api.json');
 const SOURCE = path.join(ROOT, 'test', 'contract', 'dc3-api.source.json');
-const sha256 = (buf) => crypto.createHash('sha256').update(buf).digest('hex');
+// Line ends do not count (git autocrlf turns LF into CRLF on Windows checkouts).
+const sha256 = (buf) => crypto.createHash('sha256').update(buf.toString('utf8').replace(/\r\n/g, '\n')).digest('hex');
 
 function git(dc3, args) {
   try { return execFileSync('git', ['-C', dc3, ...args], { encoding: 'utf8' }).trim(); } catch { return null; }
