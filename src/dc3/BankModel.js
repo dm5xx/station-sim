@@ -23,10 +23,15 @@ class BankModel {
     (settings.groups || []).forEach((masks, b) => (masks || []).forEach(m => { if (count(m) >= 2) this.groups.push({ bank: b, pins: m }); }));
     this.slotLocks = Array.from({ length: this.banks }, (_, b) =>
       Array.from({ length: PINS }, (_, p) => ((settings.slotLocks || [])[b] || [])[p] || 0));
+    // A slot lock always works both ways (DeviceClass3 BankModel::addSlotLock, user decision 2026-12-16).
+    this.slotLocks.forEach((pins, b) => pins.forEach((mask, p) => {
+      for (let x = 0; x < this.banks; x++) if (x !== b && bit(mask, x)) this.slotLocks[x][p] |= 1 << b;
+    }));
     this.lockToBank = settings.lockToBank || 0;
     this.innerBankLock = !!settings.innerBankLock;
     this.innerLocks = (settings.innerLocks || []).map(([bank, pin1, pin2]) => ({ bank, pin1, pin2 }));
-    this.overrides = [false, false, false];  // RuleOverride: Interlock, InnerBankLock, Group (/LIG/<rule>/<0|1>)
+    // RuleOverride: Interlock, InnerBankLock, Group (/LIG/<rule>/<0|1>); live only, a restart switches them off.
+    this.overrides = [false, false, false];
     this.deviceLocked = false;
     this.lockDetected = false;
     this.guard = guard;
@@ -36,7 +41,7 @@ class BankModel {
     if (bank >= this.banks || pin >= PINS) return false;
     if (on && bit(this.disabled[bank], pin)) return false;
     if (on && !this.overrides[0] && this.#interlocked(pin, bank)) { this.lockDetected = true; return false; }
-    if (this.innerBankLock && !this.overrides[1] && on && this.#innerLocked(pin, bank)) { this.lockDetected = true; return false; }
+    if (this.innerBankLock && !this.overrides[1] && on && this.#innerLocked(pin, bank, this.values[bank])) { this.lockDetected = true; return false; }
     if (this.guard.blocks(bank)) return false;
     let value = this.values[bank];
     if (!this.overrides[2]) {
@@ -55,7 +60,8 @@ class BankModel {
       if (!bit(changed, pin)) continue;
       const on = bit(value, pin);
       if (on && !this.overrides[0] && this.#interlocked(pin, bank)) locked = true;
-      if (this.innerBankLock && !this.overrides[1] && on && this.#innerLocked(pin, bank)) locked = true;
+      // Against the requested value: both pins of an inner-bank lock in one value are rejected.
+      if (this.innerBankLock && !this.overrides[1] && on && this.#innerLocked(pin, bank, value)) locked = true;
       if (!this.overrides[2] && this.#groupViolated(pin, bank, value)) groupBroken = true;
     }
     if (locked) { this.lockDetected = true; return false; }
@@ -88,9 +94,9 @@ class BankModel {
     return false;
   }
 
-  #innerLocked(pin, bank) {
+  #innerLocked(pin, bank, bankValue) {
     return this.innerLocks.some(l => l.bank === bank &&
-      ((pin === l.pin1 && bit(this.values[bank], l.pin2)) || (pin === l.pin2 && bit(this.values[bank], l.pin1))));
+      ((pin === l.pin1 && bit(bankValue, l.pin2)) || (pin === l.pin2 && bit(bankValue, l.pin1))));
   }
 
   #groupViolated(pin, bank, requested) {

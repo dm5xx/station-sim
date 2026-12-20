@@ -44,6 +44,22 @@ test('slot lock and inner-bank lock', () => {
   assert.ok(m.setPin(5, 1, true), 'override InnerBankLock');
 });
 
+test('slot lock works both ways (stored on one bank only)', () => {
+  const m = new BankModel({ banks: 2, slotLocks: [[0, 0b10]] }, free);
+  assert.ok(m.setPin(1, 0, true));
+  assert.equal(m.setPin(1, 1, true), false, 'bank 1 pin 1 locked by bank 0 pin 1');
+  assert.equal(m.setValue(0b10, 1), false);
+  assert.equal(m.values[1], 0);
+});
+
+test('setValue with both pins of an inner-bank lock is rejected', () => {
+  const m = new BankModel({ banks: 1, innerBankLock: true, innerLocks: [[0, 0, 1]] }, free);
+  assert.equal(m.setValue(0b11, 0), false);
+  assert.equal(m.values[0], 0);
+  assert.ok(m.setValue(0b01, 0));
+  assert.ok(m.setValue(0b10, 0), 'pin 0 off and pin 1 on in one value');
+});
+
 test('transmit guard blocks switching', () => {
   const m = new BankModel({ banks: 1 }, { blocks: () => true });
   assert.equal(m.setPin(0, 0, true), false);
