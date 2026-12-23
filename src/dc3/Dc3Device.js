@@ -6,6 +6,7 @@ const { WebSocketServer } = require('ws');
 const { BankModel } = require('./BankModel');
 const { PttMonitor } = require('./PttMonitor');
 const { Dc3Protocol, API_VERSION } = require('./Dc3Protocol');
+const { keep } = require('../keep');
 
 const WS_PATH = '/xxws';
 const MAX_WS_CLIENTS = 8;  // MongooseServer Options::maxWsClients
@@ -61,7 +62,7 @@ class Dc3Device extends EventEmitter {
     const server = http.createServer((req, res) => this.#http(req, res));
     const wss = new WebSocketServer({ noServer: true, handleProtocols: (_set, req) => req.headers['sec-websocket-protocol'] });
     server.on('upgrade', (req, socket, head) => {
-      if (new URL(req.url, 'http://x').pathname !== WS_PATH) { socket.destroy(); return; }
+      if (pathOf(req) !== WS_PATH) { socket.destroy(); return; }
       if (this.sockets.size >= MAX_WS_CLIENTS) {
         socket.end('HTTP/1.1 503 Service Unavailable\r\nAccess-Control-Allow-Origin: *\r\nAccess-Control-Allow-Private-Network: true\r\nConnection: close\r\nContent-Length: 0\r\n\r\n');
         return;
@@ -120,7 +121,7 @@ class Dc3Device extends EventEmitter {
     this.sockets.add(ws);
     ws.on('message', data => {
       const text = data.toString();
-      this.received.push({ via: 'ws', text });
+      keep(this.received, { via: 'ws', text });
       this.emit('log', { dir: 'in', via: 'ws', text });
       this.#later(() => { this.protocol.handleWs(text); this.#changed(); });
     });
@@ -130,9 +131,11 @@ class Dc3Device extends EventEmitter {
   }
 
   #http(req, res) {
+    const pathname = pathOf(req);
+    if (pathname === null) { res.writeHead(400, CORS); res.end(); return; } // a target that is no URL ("//")
     const url = new URL(req.url, 'http://x');
     if (req.method === 'OPTIONS') { res.writeHead(204, PREFLIGHT); res.end(); return; }
-    this.received.push({ via: 'http', text: url.pathname });
+    keep(this.received, { via: 'http', text: url.pathname });
     this.emit('log', { dir: 'in', via: 'http', text: url.pathname });
     this.#later(() => {
       const reply = this.kind === 'caesar' && req.method === 'GET' && url.pathname.startsWith('/api/')
@@ -172,6 +175,15 @@ class Dc3Device extends EventEmitter {
 }
 
 /** caesar settings.json fields the simulator uses, with the defaults of web/index.html normalize(). */
+/** Path of a request, or null when its target is no URL ("//" makes `new URL` throw: that ended the process). */
+function pathOf(req) {
+  try {
+    return new URL(req.url, 'http://x').pathname;
+  } catch {
+    return null;
+  }
+}
+
 function normalizeSettings(src) {
   const banks = src.banks || 4;
   const arr = (a, make) => Array.from({ length: banks }, (_, b) => (Array.isArray(a) && a[b] !== undefined ? a[b] : make(b)));

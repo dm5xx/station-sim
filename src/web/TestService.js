@@ -1,6 +1,7 @@
 'use strict';
 const http = require('node:http');
 const { EventEmitter } = require('node:events');
+const { keep } = require('../keep');
 
 /**
  * HTTP target for SSA² check steps and HTTP-GET steps. Each route (exact path, any method) answers as configured:
@@ -54,12 +55,17 @@ class TestService extends EventEmitter {
   }
 
   #handle(req, res) {
-    const url = new URL(req.url, 'http://x');
+    let url;
+    try {
+      url = new URL(req.url, 'http://x');
+    } catch {
+      res.writeHead(400, { 'Content-Type': 'text/plain' }); res.end('bad request'); return; // "//" is no URL
+    }
     const chunks = [];
     req.on('data', c => chunks.push(c));
     req.on('end', () => {
       const call = { method: req.method, path: url.pathname, query: url.search, headers: req.headers, body: Buffer.concat(chunks).toString(), at: Date.now() };
-      this.calls.push(call);
+      keep(this.calls, call);
       this.emit('log', { dir: 'in', text: `${req.method} ${url.pathname}${url.search}` });
       const spec = this.routes.get(url.pathname);
       if (!spec) { res.writeHead(404, { 'Content-Type': 'text/plain' }); res.end('not found'); this.#changed(); return; }

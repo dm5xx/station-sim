@@ -118,6 +118,7 @@ function readJson(req) {
   return new Promise(resolve => {
     let text = '';
     req.on('data', c => { text += c; if (text.length > MAX_BODY) req.destroy(); });
+    req.on('close', () => resolve(undefined)); // destroyed (too large) or aborted: 'end' never comes
     req.on('end', () => { try { resolve(text ? JSON.parse(text) : {}); } catch { resolve(undefined); } });
   });
 }

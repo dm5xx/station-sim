@@ -1,6 +1,7 @@
 'use strict';
 const net = require('node:net');
 const { EventEmitter } = require('node:events');
+const { keep } = require('../keep');
 
 // SmartSDR TCP API as far as SSA² uses it. Base: dm5xx/bumblebee tools/flexsim/flex-radio.js (verified against a
 // real radio); interlock, slice tune/set, xmit and keepalive from the SmartSDR API wiki (TCPIP-interlock.md,
@@ -150,7 +151,7 @@ class FlexRadio extends EventEmitter {
     const m = /^CD?(\d+)\|(.*)$/.exec(line);
     if (!m) return;
     const [, seq, cmd] = m;
-    this.commands.push(cmd);
+    keep(this.commands, cmd);
     this.emit('log', { dir: 'in', text: line });
     const reply = (code = '0', message = '') => this.#write(client, `R${seq}|${code}|${message}`);
     const words = cmd.trim().split(/\s+/);
