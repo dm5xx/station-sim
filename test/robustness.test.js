@@ -41,6 +41,20 @@ test('a request target that is no URL is refused; devices, test service and cont
   }
   await rawUpgrade(A.port, '//');
   assert.equal(await raw(A.port, '/Get/'), 200, 'the device survived the bad upgrade request');
+  assert.equal(await raw(station.control.port, '//'), 400, 'control server');
+  assert.equal(await raw(station.control.port, '/'), 200, 'control server still answering');
+});
+
+test('a route of the test service that cannot be answered gives 500, the simulator stays up', async (t) => {
+  const station = await startStation(testConfig(), { holdMs: 50 });
+  t.after(() => station.stop());
+  // The answer is built in a timer (delayMs): an exception there used to end the process.
+  station.web.setRoute('/bad-status', { status: 99 });
+  station.web.setRoute('/bad-header', { text: 'x', headers: { 'bad name': 'x' } });
+  station.web.setRoute('/good', { text: 'fine' });
+  assert.equal(await raw(station.web.port, '/bad-status'), 500);
+  assert.equal(await raw(station.web.port, '/bad-header'), 500);
+  assert.equal(await raw(station.web.port, '/good'), 200, 'still answering');
 });
 
 test('keep(): lists kept for tests are bounded, the newest entries stay', () => {

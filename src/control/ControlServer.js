@@ -63,7 +63,12 @@ class ControlServer {
   }
 
   async #handle(req, res) {
-    const url = new URL(req.url, 'http://x');
+    let url;
+    try {
+      url = new URL(req.url, 'http://x');
+    } catch {
+      return send(res, 400, { error: 'bad request target' }); // "//" is no URL
+    }
     if (req.method === 'GET' && (url.pathname === '/' || url.pathname === '/index.html')) {
       return fs.readFile(PAGE, (err, data) => {
         if (err) return send(res, 500, { error: 'sim page missing' });

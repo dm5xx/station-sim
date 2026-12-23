@@ -71,10 +71,18 @@ class TestService extends EventEmitter {
       if (!spec) { res.writeHead(404, { 'Content-Type': 'text/plain' }); res.end('not found'); this.#changed(); return; }
       setTimeout(() => {
         if (spec.unreachable) { req.socket.destroy(); this.#changed(); return; }
-        const isJson = spec.json !== undefined;
-        const body = isJson ? JSON.stringify(spec.json) : String(spec.text ?? '');
-        res.writeHead(spec.status ?? 200, { 'Content-Type': isJson ? 'application/json' : 'text/plain', ...(spec.headers || {}) });
-        res.end(body);
+        // A route comes from a test, the control API or the config file. One that Node cannot send (status 99, a
+        // header name with a space) throws here, in a timer: without the catch that ends the whole simulator.
+        try {
+          const isJson = spec.json !== undefined;
+          const body = isJson ? JSON.stringify(spec.json) : String(spec.text ?? '');
+          res.writeHead(spec.status ?? 200, { 'Content-Type': isJson ? 'application/json' : 'text/plain', ...(spec.headers || {}) });
+          res.end(body);
+        } catch (err) {
+          this.emit('log', { dir: 'out', text: `route ${url.pathname} cannot be answered: ${err.message}` });
+          if (res.headersSent) req.socket.destroy();
+          else { res.writeHead(500, { 'Content-Type': 'text/plain' }); res.end('bad route in the simulator'); }
+        }
         this.#changed();
       }, spec.delayMs || 0);
     });
