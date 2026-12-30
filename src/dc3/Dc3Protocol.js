@@ -1,11 +1,12 @@
 'use strict';
+const { KEYS } = require('./KeyLayout');
 
 // Texts and command parsing of DeviceClass3 src/core/DeviceApi.cpp (handleHttp, handleWs). No network here.
 const REJECTED = '{"Status": "Rejected"}';
 const OK = '{"Status": "OK"}';
 const LOCKING = on => `{"Lockingstatus": ${on ? 1 : 0}}`;
 const RESET_DELAY_MS = 3000;  // DeviceApi::kResetDelayMs
-const API_VERSION = '1.0';  // DeviceApi::kApiVersion (contract/dc3-api.json of DeviceClass3)
+const API_VERSION = '1.1';  // DeviceApi::kApiVersion (contract/dc3-api.json of DeviceClass3)
 
 /** StringView::toUnsigned: 1-10 digits only, value <= max; anything else is invalid (null). */
 function number(text, max) {
@@ -50,7 +51,7 @@ class Dc3Protocol {
       return json(ok ? m.statusJson() : REJECTED);
     }
     if (!m.deviceLocked && path.startsWith('/set')) {
-      const bank = number(seg[1].slice(3), 255), pin = number(seg[2], 15), on = number(seg[3], 1);
+      const bank = number(seg[1].slice(3), 255), pin = number(seg[2], KEYS - 1), on = number(seg[3], 1);
       const ok = bank !== null && pin !== null && on !== null && this.#setPin(pin, bank, on === 1);
       return json(ok ? m.statusJson() : REJECTED);
     }
@@ -91,7 +92,7 @@ class Dc3Protocol {
     }
     if (cmd === 's') {
       if (!has(3)) return;
-      const bank = number(a, 255), pin = number(b, 15), on = number(c, 1);
+      const bank = number(a, 255), pin = number(b, KEYS - 1), on = number(c, 1);
       if (unlocked && bank !== null && pin !== null && on !== null) this.#setPin(pin, bank, on === 1);
       return status();
     }
@@ -103,7 +104,7 @@ class Dc3Protocol {
     }
     if (cmd === 'x') {
       if (!has(4)) return;
-      const radio = number(d, 2), bank = number(a, 255), pin = number(b, 15), on = number(c, 1);
+      const radio = number(d, 2), bank = number(a, 255), pin = number(b, KEYS - 1), on = number(c, 1);
       if (unlocked && radio !== null && this.#radioIsFree(radio) && bank !== null && pin !== null && on !== null) this.#setPin(pin, bank, on === 1);
       return status();
     }

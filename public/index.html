@@ -144,6 +144,12 @@ function renderDc3() {
       title: d.pttConnected ? 'Press / release PTT ' + (i + 1) : 'PTT configured, not connected',
       textContent: 'PTT ' + (i + 1) + ' (B' + p.bank + ')', onclick: () => post(path, { ptt: { index: i, pressed: !p.pressed } }),
     }, ' ', el('span', { className: 'ptt' + (p.pressed ? ' on' : p.busy ? ' hold' : '') })));
+    const extra = (b, key, on, label, title) => el('button', { className: 'key' + (on ? ' on' : ''), title: 'Bank ' + b + ' ' + title,
+      onclick: async ev => {
+        const k = ev.currentTarget;
+        const r = await post(path, { key: { bank: b, key, on: !on } });
+        if (r && r.values && r.values[b] === d.values[b] && r.buttons[b] === d.buttons[b]) { k.classList.add('shake'); setTimeout(() => k.classList.remove('shake'), 400); }
+      } }, el('span', { textContent: label[0] }), el('span', { className: 'l2', textContent: label[1] }));
     const banks = d.values.map((v, b) => el('div', { className: 'bank' },
       el('div', { className: 'bhead' }, el('span', { className: 't', textContent: d.titles[b] }),
         el('span', { className: 'v', textContent: 'B' + b + ' = ' + v })),
@@ -156,7 +162,11 @@ function renderDc3() {
             const r = await post(path, { bank: { bank: b, value: v ^ (1 << p) } });
             if (r && r.values && r.values[b] === v) { k.classList.add('shake'); setTimeout(() => k.classList.remove('shake'), 400); }
           } }, el('span', { textContent: l1 }), el('span', { className: 'l2', textContent: l2 }));
-      }))));
+      })),
+      d.virtual[b].length ? el('div', { className: 'keys' }, d.virtual[b].map((x, i) =>
+        extra(b, 16 + i, (d.buttons[b] >> i) & 1, x.label, 'virtual button ' + i))) : null,
+      d.bcd[b].map(g => el('div', { className: 'keys' }, g.codes.map(([code, l1, l2]) =>
+        extra(b, 32 + 16 * g.group + code, ((v >> 4 * g.group) & 15) === code, [l1, l2], (g.title || 'BCD group ' + g.group) + ' code ' + code))))));
     return el('div', { className: 'card' + (d.online ? '' : ' off') },
       el('h2', {}, el('span', { className: 'n', textContent: d.name }), el('span', { className: 'l', textContent: d.kind + ' · ' + d.host + ':' + d.port }),
         el('span', { className: 'b ' + (d.online ? 'connected' : 'disconnected'), textContent: d.online ? 'online' : 'offline' }),

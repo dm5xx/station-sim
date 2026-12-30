@@ -16,7 +16,8 @@ src/cli.js -> Station (src/Station.js: config validation, start/stop, snapshot)
   them out to /live.
 - No persistence: state lives in memory; the config file is read once.
 - Device settings use the caesar settings.json format (titles, labels[b][p]=[l1,l2], groups[b]=masks, slotLocks,
-  lockToBank, innerBankLock, innerLocks [[bank,p1,p2]], ptts [{gpio,bank}]).
+  lockToBank, innerBankLock, innerLocks [[bank,p1,p2]], ptts [{gpio,bank}],
+  bcd[b] [{group,title,codes:[[code,l1,l2]]}], virtual[b] [{label:[l1,l2],pins}]; src/dc3/KeyLayout.js, API 1.1, v0.4.0).
 
 ## Gotchas
 - Default test reporter on Node 26 is not TAP: use `--test-reporter=tap` when grepping results.

@@ -52,6 +52,23 @@ test('WebSocket sequence: exact replies to the clients', () => {
   }
 });
 
+test('keys (API 1.1): BCD codes and virtual buttons over HTTP and WebSocket', () => {
+  const bcd = [], virtual = [];
+  for (const g of contract.keys.device.bcd) (bcd[g.bank] ||= []).push({ group: g.group, title: '', codes: g.codes.map(c => [c, '', '']) });
+  for (const x of contract.keys.device.virtual) (virtual[x.bank] ||= [])[x.button] = { label: ['', ''], pins: x.pins };
+  const settings = { banks: contract.device.banks, bcd, virtual };
+  const h = device({ settings });
+  for (const step of contract.keys.http) checkHttp(step, h.protocol.handleHttp(step.path));
+  const w = device({ settings });
+  const sent = [];
+  w.protocol.broadcast = (text) => sent.push(text);
+  for (const step of contract.keys.ws) {
+    const before = sent.length;
+    w.protocol.handleWs(step.send);
+    assert.deepEqual(sent.slice(before), step.replies, step.send);
+  }
+});
+
 test('firmware before API 1.0 (porcellus): no ApiVersion, /ESPStatus unlocks (v1)', () => {
   const d = device({ kind: 'porcellus' });
   assert.equal(d.apiVersion, null);

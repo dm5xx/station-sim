@@ -11,7 +11,8 @@ const MAX_BODY = 64 * 1024;
  * Sim page and control API (localhost by default):
  *   GET  /                 sim page
  *   GET  /api/state        snapshot of every part
- *   POST /api/dc3/<name>   {online, delayMs, reject, apiVersion ("1.0" | null), ptt:{index, pressed}, bank:{bank, value}}
+ *   POST /api/dc3/<name>   {online, delayMs, reject, apiVersion ("1.0" | null), ptt:{index, pressed}, bank:{bank, value},
+ *                           key:{bank, key, on}} (key numbers: dc3/KeyLayout.js)
  *   POST /api/flex/<id>    {online, ptt, txSlice, slice:{index, hz, mode}, removeInterlock}
  *   POST /api/web          {online, route:{path, spec}, removeRoute, clearCalls}
  *   WS   /live             {type:'state', data} at connect, then {type:'dc3'|'flex'|'web', data} and {type:'log', ...}
@@ -90,6 +91,7 @@ class ControlServer {
       if (body.apiVersion !== undefined) d.apiVersion = body.apiVersion;
       if (body.ptt) { if (!d.setPtt(body.ptt.index, body.ptt.pressed)) return send(res, 409, { error: 'PTT missing or not connected' }); }
       if (body.bank) d.setBank(body.bank.bank, body.bank.value);
+      if (body.key) d.setKey(body.key.bank, body.key.key, body.key.on);
       if (body.online !== undefined) await d.setOnline(body.online);
       return send(res, 200, d.snapshot());
     }

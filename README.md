@@ -320,8 +320,8 @@ Texts and rules come from DeviceClass3 `src/core/DeviceApi.cpp`, `BankModel.cpp`
 `net/MongooseServer.cpp`:
 
 - HTTP: `/Get/`, `/Set<bank>/<value>`, `/set<bank>/<pin>/<0|1>`, `/Lock`, `/UnLock`, `/Reset`, `/LIG/<rule>/<0|1>`,
-  `/ESPStatus` (`{"Dev":"Impero","ApiVersion":"1.0","BaseIPPort":"<host>:<port>"}`; platform fields are not
-  simulated). Device config `apiVersion`: default `"1.0"` for kind caesar, `null` for kind porcellus = firmware
+  `/ESPStatus` (`{"Dev":"Impero","ApiVersion":"1.1","BaseIPPort":"<host>:<port>"}`; platform fields are not
+  simulated). Device config `apiVersion`: default `"1.1"` for kind caesar, `null` for kind porcellus = firmware
   before API 1.0: no `ApiVersion`, and `/ESPStatus` unlocks the device as in v1.
   Answers: status `{"B0":n,...,"LockStatus":b,"Interlock":b}`, `{"Status": "Rejected"}`, `{"Status": "OK"}`,
   `{"Lockingstatus": 1}`. While locked, `/Set..` is 404. Every reply carries the firmware's CORS headers.
@@ -329,8 +329,11 @@ Texts and rules come from DeviceClass3 `src/core/DeviceApi.cpp`, `BankModel.cpp`
   `X`/`x` (PTT-gated), `L/<0|1>`, `R`, `C`. Every answer is a broadcast to all clients. At most 8 clients (503).
 - PTT push: `{ "IsPTT": 1,\r\n"B":<bank>}` at press, `{ "IsPTT": 0,...}` 1000 ms after the last release.
   Switching is blocked only while pressed; banks without own PTT follow PTT 0.
+- BCD groups and virtual buttons (API 1.1, device settings `bcd` and `virtual` as in the caesar settings.json):
+  `/set`, `s` and `x` also take key 16-31 = virtual button 0-15 and `32 + 16 * group + code` = BCD code. Banks with
+  virtual buttons report `"V<bank>":<mask of the buttons that are on>` after the `B` fields.
 - Numbers are strict (digits only, in range); invalid input switches nothing.
-- The DeviceClass3 API contract (`contract/dc3-api.json`, API 1.0) is copied to `test/contract/` and played by
+- The DeviceClass3 API contract (`contract/dc3-api.json`, API 1.1) is copied to `test/contract/` and played by
   `test/contract.test.js`. Update the copy with `node tools/sync-dc3-contract.js [path to DeviceClass3]`; never edit it.
 - caesar devices also answer `GET /api/settings` (banks, titles, labels, groups, ...) and `GET /api/info`.
 

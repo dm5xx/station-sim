@@ -49,6 +49,7 @@ test('control API: state, DC3 PTT and bank, live WebSocket pushes', async () => 
   const post = (path, body) => fetch(url + path, { method: 'POST', body: JSON.stringify(body) });
   const r = await post('/api/dc3/A', { bank: { bank: 1, value: 3 } });
   assert.deepEqual((await r.json()).values, [0, 3]);
+  assert.deepEqual((await (await post('/api/dc3/A', { key: { bank: 0, key: 4, on: true } })).json()).values, [16, 3]);
   await waitFor(() => live.messages.some(m => { const x = JSON.parse(m); return x.type === 'dc3' && x.data.values[1] === 3; }));
   assert.equal((await post('/api/dc3/P', { ptt: { index: 0, pressed: true } })).status, 409);
   assert.equal((await post('/api/dc3/X', {})).status, 404);

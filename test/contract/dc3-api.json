@@ -1,6 +1,6 @@
 {
   "contract": "DeviceClass3 switching API (HTTP + WebSocket /xxws, port 59)",
-  "apiVersion": "1.0",
+  "apiVersion": "1.1",
   "source": "src/core/DeviceApi.cpp (DeviceApi::kApiVersion); history in CHANGELOG_API.md",
   "device": {
     "banks": 2,
@@ -13,7 +13,8 @@
     "Steps run in order; a step sees the state the steps before it left.",
     "http: 'body' = exact reply text; 'contains' = every listed text occurs in the reply (platform fields vary); neither = body not checked.",
     "ws: 'replies' = every text the device sends to the clients after 'send', in order; [] = nothing is sent.",
-    "Paths are case sensitive. Version: major = breaking change, minor = addition."
+    "Paths are case sensitive. Version: major = breaking change, minor = addition.",
+    "keys (1.1): two more sequences on fresh devices set up as keys.device says; bcd = codes with a key, virtual = relay mask per button. Key numbers of /set, s and x: 0-15 relay, 16-31 virtual button 0-15, 32 + 16 * group + code = BCD code. \"V<bank>\" (buttons that are on) appears only for banks with virtual buttons."
   ],
   "http": [
     {
@@ -104,7 +105,7 @@
       "status": 200,
       "contains": [
         "\"Dev\":\"Impero\"",
-        "\"ApiVersion\":\"1.0\""
+        "\"ApiVersion\":\"1.1\""
       ]
     },
     {
@@ -236,5 +237,167 @@
         "{\"B0\":0,\"B1\":0,\"LockStatus\":false,\"Interlock\":false}"
       ]
     }
-  ]
+  ],
+  "keys": {
+    "device": {
+      "bcd": [
+        {
+          "bank": 0,
+          "group": 0,
+          "codes": [
+            1,
+            2,
+            5
+          ]
+        }
+      ],
+      "virtual": [
+        {
+          "bank": 0,
+          "button": 0,
+          "pins": 1280
+        },
+        {
+          "bank": 0,
+          "button": 1,
+          "pins": 3072
+        }
+      ]
+    },
+    "http": [
+      {
+        "path": "/Get/",
+        "status": 200,
+        "body": "{\"B0\":0,\"B1\":0,\"V0\":0,\"LockStatus\":false,\"Interlock\":false}"
+      },
+      {
+        "path": "/set0/37/1",
+        "status": 200,
+        "body": "{\"B0\":5,\"B1\":0,\"V0\":0,\"LockStatus\":false,\"Interlock\":false}"
+      },
+      {
+        "path": "/set0/34/1",
+        "status": 200,
+        "body": "{\"B0\":2,\"B1\":0,\"V0\":0,\"LockStatus\":false,\"Interlock\":false}"
+      },
+      {
+        "path": "/set0/37/0",
+        "status": 200,
+        "body": "{\"B0\":2,\"B1\":0,\"V0\":0,\"LockStatus\":false,\"Interlock\":false}"
+      },
+      {
+        "path": "/set0/35/1",
+        "status": 200,
+        "body": "{\"Status\": \"Rejected\"}"
+      },
+      {
+        "path": "/set0/1/0",
+        "status": 200,
+        "body": "{\"Status\": \"Rejected\"}"
+      },
+      {
+        "path": "/set0/0/1",
+        "status": 200,
+        "body": "{\"Status\": \"Rejected\"}"
+      },
+      {
+        "path": "/set0/16/1",
+        "status": 200,
+        "body": "{\"B0\":1282,\"B1\":0,\"V0\":1,\"LockStatus\":false,\"Interlock\":false}"
+      },
+      {
+        "path": "/set0/17/1",
+        "status": 200,
+        "body": "{\"B0\":3330,\"B1\":0,\"V0\":3,\"LockStatus\":false,\"Interlock\":false}"
+      },
+      {
+        "path": "/set0/16/0",
+        "status": 200,
+        "body": "{\"B0\":3074,\"B1\":0,\"V0\":2,\"LockStatus\":false,\"Interlock\":false}"
+      },
+      {
+        "path": "/set0/10/0",
+        "status": 200,
+        "body": "{\"Status\": \"Rejected\"}"
+      },
+      {
+        "path": "/Set0/2",
+        "status": 200,
+        "body": "{\"Status\": \"Rejected\"}"
+      },
+      {
+        "path": "/Set0/3077",
+        "status": 200,
+        "body": "{\"B0\":3077,\"B1\":0,\"V0\":2,\"LockStatus\":false,\"Interlock\":false}"
+      },
+      {
+        "path": "/Set0/3075",
+        "status": 200,
+        "body": "{\"Status\": \"Rejected\"}"
+      },
+      {
+        "path": "/set0/37/0",
+        "status": 200,
+        "body": "{\"B0\":3072,\"B1\":0,\"V0\":2,\"LockStatus\":false,\"Interlock\":false}"
+      },
+      {
+        "path": "/set0/18/1",
+        "status": 200,
+        "body": "{\"Status\": \"Rejected\"}"
+      },
+      {
+        "path": "/set1/16/1",
+        "status": 200,
+        "body": "{\"Status\": \"Rejected\"}"
+      },
+      {
+        "path": "/set0/96/1",
+        "status": 200,
+        "body": "{\"Status\": \"Rejected\"}"
+      },
+      {
+        "path": "/Set0/0",
+        "status": 200,
+        "body": "{\"B0\":0,\"B1\":0,\"V0\":0,\"LockStatus\":false,\"Interlock\":false}"
+      }
+    ],
+    "ws": [
+      {
+        "send": "s/0/33/1",
+        "replies": [
+          "{\"B0\":1,\"B1\":0,\"V0\":0,\"LockStatus\":false,\"Interlock\":false}"
+        ]
+      },
+      {
+        "send": "s/0/16/1",
+        "replies": [
+          "{\"B0\":1281,\"B1\":0,\"V0\":1,\"LockStatus\":false,\"Interlock\":false}"
+        ]
+      },
+      {
+        "send": "s/0/8/0",
+        "replies": [
+          "{\"B0\":1281,\"B1\":0,\"V0\":1,\"LockStatus\":false,\"Interlock\":false}"
+        ]
+      },
+      {
+        "send": "x/0/17/1/1",
+        "replies": [
+          "{\"B0\":3329,\"B1\":0,\"V0\":3,\"LockStatus\":false,\"Interlock\":false}"
+        ]
+      },
+      {
+        "send": "s/0/99/1",
+        "replies": [
+          "{\"B0\":3329,\"B1\":0,\"V0\":3,\"LockStatus\":false,\"Interlock\":false}"
+        ]
+      },
+      {
+        "send": "S/0/0",
+        "replies": [
+          "{\"B0\":0,\"B1\":0,\"V0\":0,\"LockStatus\":false,\"Interlock\":false}"
+        ]
+      }
+    ]
+  }
 }

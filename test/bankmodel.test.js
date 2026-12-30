@@ -126,3 +126,62 @@ test('reject mode refuses switching', () => {
   p.handleWs('S/0/1');
   assert.equal(m.values[0], 0);
 });
+
+const button = (pins) => ({ label: ['', ''], pins });
+const bcdGroup = (group, codes) => ({ group, title: '', codes: codes.map(c => [c, '', '']) });
+
+test('virtual buttons: shared relays stay on, a relay that was on by itself stays on too', () => {
+  const m = new BankModel({ banks: 1, virtual: [[button(0b0011), button(0b0110)]] }, free);
+  m.setPin(0, 0, true);
+  assert.ok(m.setPin(16, 0, true));
+  assert.ok(m.setPin(17, 0, true));
+  assert.equal(m.values[0], 0b0111);
+  assert.ok(m.setPin(17, 0, false));
+  assert.equal(m.values[0], 0b0011, 'relay 1 is still needed by button 0');
+  assert.equal(m.setPin(1, 0, false), false, 'a needed relay cannot go off alone');
+  assert.equal(m.setValue(0b0001, 0), false);
+  assert.ok(m.setPin(16, 0, false));
+  assert.equal(m.values[0], 0b0001, 'relay 0 was switched on by itself');
+  assert.match(m.statusFields(), /"V0":0,/);
+});
+
+test('virtual buttons: a group displaces the whole button, bank value 0 clears the buttons', () => {
+  const m = new BankModel({ banks: 1, groups: [[0b1001]], virtual: [[button(0b0011)]] }, free);
+  m.setPin(16, 0, true);
+  assert.ok(m.setPin(3, 0, true));
+  assert.deepEqual([m.values[0], m.active[0]], [0b1000, 0]);
+  assert.ok(m.setPin(16, 0, true));
+  assert.deepEqual([m.values[0], m.active[0]], [0b0011, 1]);
+  assert.ok(m.setValue(0, 0));
+  assert.deepEqual([m.values[0], m.active[0], m.held[0]], [0, 0, 0]);
+});
+
+test('virtual buttons: disabled relay, inner lock, group conflict and transmit guard refuse all or none', () => {
+  const settings = { banks: 1, disabled: [0b1000], innerBankLock: true, innerLocks: [[0, 4, 5]], virtual: [[button(0b1001), button(0b10001), button(0b11)]] };
+  let tx = false;
+  const m = new BankModel(settings, { blocks: () => tx });
+  assert.equal(m.setPin(16, 0, true), false);
+  m.setPin(5, 0, true);
+  assert.equal(m.setPin(17, 0, true), false);
+  assert.ok(m.lockDetected);
+  tx = true;
+  assert.equal(m.setPin(18, 0, true), false);
+  tx = false;
+  assert.equal(m.setPin(19, 0, true), false, 'not set up');
+  assert.equal(m.values[0], 0b100000);
+  const g = new BankModel({ banks: 1, groups: [[0b11]], virtual: [[button(0b11)]] }, free);
+  assert.equal(g.setPin(16, 0, true), false);
+});
+
+test('BCD interlock compares whole codes; single relays of a group are refused', () => {
+  const m = new BankModel({ banks: 2, lockToBank: 1, bcd: [[bcdGroup(0, [1, 2, 3])], [bcdGroup(0, [1, 2, 3])]] }, free);
+  assert.ok(m.setPin(32 + 3, 0, true));
+  assert.ok(m.setPin(32 + 1, 1, true), 'code 1 shares a relay with code 3, but is another code');
+  assert.equal(m.setPin(32 + 3, 1, true), false);
+  assert.ok(m.lockDetected);
+  assert.equal(m.setValue(3, 1), false);
+  assert.equal(m.setPin(0, 0, false), false);
+  assert.ok(m.setPin(32 + 2, 0, false), 'another code is on: nothing to do');
+  assert.equal(m.values[0], 3);
+  assert.equal(m.setPin(96, 0, true), false);
+});

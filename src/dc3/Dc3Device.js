@@ -19,7 +19,7 @@ const PREFLIGHT = { ...CORS, 'Access-Control-Allow-Methods': 'GET, POST, OPTIONS
  * caesar devices also answer GET /api/settings and /api/info (read only, as far as SSA² needs labels).
  *
  * Simulation knobs: online, delayMs (every reply), reject (refuse switching), PTT press/release, apiVersion
- * (config "apiVersion": "<major>.<minor>" or null = firmware before API 1.0; default "1.0" for kind caesar, null for
+ * (config "apiVersion": "<major>.<minor>" or null = firmware before API 1.0; default "1.1" for kind caesar, null for
  * kind porcellus).
  * Events: 'change' (state for the sim page), 'log' ({dir, via, text}).
  */
@@ -107,10 +107,19 @@ class Dc3Device extends EventEmitter {
     return ok;
   }
 
+  /** Sim page: one key (relay, virtual button, BCD code: KeyLayout) like a local operator. Pushes the status. */
+  setKey(bank, key, on) {
+    const ok = this.model.setPin(key, bank, !!on);
+    this.#broadcast(this.model.statusJson());
+    this.#changed();
+    return ok;
+  }
+
   snapshot() {
     return {
       name: this.name, kind: this.kind, host: this.host, port: this.port, online: this.online, delayMs: this.delayMs,
       reject: this.reject, apiVersion: this.apiVersion, locked: this.model.deviceLocked, banks: this.model.banks, values: [...this.model.values],
+      buttons: [...this.model.active], bcd: this.settings.bcd, virtual: this.settings.virtual,
       titles: this.settings.titles, labels: this.settings.labels, groups: this.settings.groups,
       ptts: this.settings.ptts.map((p, i) => ({ bank: p.bank, pressed: this.ptt.active(i), busy: this.ptt.busy(i) })),
       pttConnected: this.ptt.connected, clients: this.sockets.size, beacon: this.beacon.enabled,
@@ -199,6 +208,8 @@ function normalizeSettings(src) {
     innerBankLock: !!src.innerBankLock,
     innerLocks: src.innerLocks || [],
     ptts: src.ptts || [],
+    bcd: arr(src.bcd, () => []),
+    virtual: arr(src.virtual, () => []),
   };
 }
 
