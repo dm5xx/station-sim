@@ -6,7 +6,7 @@ const REJECTED = '{"Status": "Rejected"}';
 const OK = '{"Status": "OK"}';
 const LOCKING = on => `{"Lockingstatus": ${on ? 1 : 0}}`;
 const RESET_DELAY_MS = 3000;  // DeviceApi::kResetDelayMs
-const API_VERSION = '1.1';  // DeviceApi::kApiVersion (contract/dc3-api.json of DeviceClass3)
+const API_VERSION = '1.2';  // DeviceApi::kApiVersion (contract/dc3-api.json of DeviceClass3)
 
 /** StringView::toUnsigned: 1-10 digits only, value <= max; anything else is invalid (null). */
 function number(text, max) {
@@ -55,6 +55,7 @@ class Dc3Protocol {
       const ok = bank !== null && pin !== null && on !== null && this.#setPin(pin, bank, on === 1);
       return json(ok ? m.statusJson() : REJECTED);
     }
+    if (!m.deviceLocked && m.inputs && path.startsWith('/Auto')) return json(this.#setAuto(seg[1].slice(4), seg[2]) ? m.statusJson() : REJECTED);
     if (path === '/Lock') { m.deviceLocked = true; return json(LOCKING(true)); }
     if (path === '/UnLock') { m.deviceLocked = false; return json(LOCKING(false)); }
     if (path === '/Reset') { this.restart(RESET_DELAY_MS); return json(OK); }
@@ -66,6 +67,11 @@ class Dc3Protocol {
       return json(OK);
     }
     return notFound();
+  }
+
+  #setAuto(radioText, onText) {
+    const radio = number(radioText, 4), on = number(onText, 1);
+    return !this.reject && !this.model.deviceLocked && radio !== null && on !== null && this.model.setAuto(radio, on === 1);
   }
 
   #espStatus() {
@@ -106,6 +112,11 @@ class Dc3Protocol {
       if (!has(4)) return;
       const radio = number(d, 2), bank = number(a, 255), pin = number(b, KEYS - 1), on = number(c, 1);
       if (unlocked && radio !== null && this.#radioIsFree(radio) && bank !== null && pin !== null && on !== null) this.#setPin(pin, bank, on === 1);
+      return status();
+    }
+    if (cmd === 'A' && m.inputs) {
+      if (!has(2)) return;
+      this.#setAuto(a, b);
       return status();
     }
     if (cmd === 'L') {

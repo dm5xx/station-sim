@@ -52,6 +52,12 @@ class PttMonitor {
     return ptt.current;
   }
 
+  /** PttMonitor::transmits: pressed or inside the hold time. */
+  transmits(bank) {
+    const i = this.ptts.findIndex(p => p.bank === bank);
+    return this.ptts.length > 0 && this.busy(i < 0 ? 0 : i);
+  }
+
   /** v1 PTT1/PTT2 flags for the X/x commands. */
   active(index) { return !!this.ptts[index] && this.ptts[index].current; }
 

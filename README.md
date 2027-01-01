@@ -320,8 +320,8 @@ Texts and rules come from DeviceClass3 `src/core/DeviceApi.cpp`, `BankModel.cpp`
 `net/MongooseServer.cpp`:
 
 - HTTP: `/Get/`, `/Set<bank>/<value>`, `/set<bank>/<pin>/<0|1>`, `/Lock`, `/UnLock`, `/Reset`, `/LIG/<rule>/<0|1>`,
-  `/ESPStatus` (`{"Dev":"Impero","ApiVersion":"1.1","BaseIPPort":"<host>:<port>"}`; platform fields are not
-  simulated). Device config `apiVersion`: default `"1.1"` for kind caesar, `null` for kind porcellus = firmware
+  `/ESPStatus` (`{"Dev":"Impero","ApiVersion":"1.2","BaseIPPort":"<host>:<port>"}`; platform fields are not
+  simulated). Device config `apiVersion`: default `"1.2"` for kind caesar, `null` for kind porcellus = firmware
   before API 1.0: no `ApiVersion`, and `/ESPStatus` unlocks the device as in v1.
   Answers: status `{"B0":n,...,"LockStatus":b,"Interlock":b}`, `{"Status": "Rejected"}`, `{"Status": "OK"}`,
   `{"Lockingstatus": 1}`. While locked, `/Set..` is 404. Every reply carries the firmware's CORS headers.
@@ -332,8 +332,14 @@ Texts and rules come from DeviceClass3 `src/core/DeviceApi.cpp`, `BankModel.cpp`
 - BCD groups and virtual buttons (API 1.1, device settings `bcd` and `virtual` as in the caesar settings.json):
   `/set`, `s` and `x` also take key 16-31 = virtual button 0-15 and `32 + 16 * group + code` = BCD code. Banks with
   virtual buttons report `"V<bank>":<mask of the buttons that are on>` after the `B` fields.
+- Relays that go on later (API 1.2, device settings `outputRules` as in the caesar settings.json, only `pause` and `delay`;
+  `autoOff`, `pulse` and the `follow` functions are ignored): such a relay is reported in `"W<bank>"` until it goes on,
+  `"B<bank>"` is what is on. The change is pushed.
+- Inputs and band data (API 1.2, device config `"inputs": {"on": [5, null], "radios": 2}`, not the settings.json format):
+  `"I<n>"` per input bank (`null` = its chip does not answer), `"Auto"` with `/Auto<radio>/<0|1>` and `A/<radio>/<0|1>`.
+  The inputs only show up in the status, they switch nothing. Without `inputs` the device answers as firmware without them.
 - Numbers are strict (digits only, in range); invalid input switches nothing.
-- The DeviceClass3 API contract (`contract/dc3-api.json`, API 1.1) is copied to `test/contract/` and played by
+- The DeviceClass3 API contract (`contract/dc3-api.json`, API 1.2) is copied to `test/contract/` and played by
   `test/contract.test.js`. Update the copy with `node tools/sync-dc3-contract.js [path to DeviceClass3]`; never edit it.
 - caesar devices also answer `GET /api/settings` (banks, titles, labels, groups, ...) and `GET /api/info`.
 
@@ -348,7 +354,7 @@ Discovery is off by default: on Windows a second program on UDP 4992 can disturb
 
 ## Control API
 
-`GET /api/state`; `POST /api/dc3/<name>` `{online, delayMs, reject, apiVersion, ptt:{index,pressed}, bank:{bank,value}}`;
+`GET /api/state`; `POST /api/dc3/<name>` `{online, delayMs, reject, apiVersion, ptt:{index,pressed}, bank:{bank,value}, input:{bank,mask}}`;
 `POST /api/flex/<id>` `{online, ptt, txSlice, slice:{index,hz,mode}, removeInterlock}`;
 `POST /api/web` `{online, route:{path,spec}, removeRoute, clearCalls}`; WebSocket `/live` pushes every change and
 a protocol log.

@@ -1,5 +1,6 @@
 'use strict';
 const { KeyLayout, FIRST_BUTTON, FIRST_BCD, KEYS } = require('./KeyLayout');
+const { OutputTiming } = require('./OutputTiming');
 
 const PINS = 16;
 const bit = (value, pin) => ((value >> pin) & 1) === 1;
@@ -9,19 +10,26 @@ const count = value => { let n = 0; for (let v = value; v; v &= v - 1) n++; retu
  * Switching rules of a DeviceClass3 device, ported from DeviceClass3 src/core/BankModel.cpp (no own rules):
  * banks of 16 outputs, exclusive groups, interlock across banks 0..lockToBank, slot locks, inner-bank locks,
  * disabled pins, BCD groups, virtual buttons and a transmit guard. Settings use the caesar settings.json format (web/index.html normalize()).
+ * `values` is what was ordered (the rules look at it), `waiting` the relays of it that are not on yet (OutputTiming);
+ * outputValue() is what is on and what the status reports as "B<bank>".
  */
 class BankModel {
   /**
    * @param {object} settings caesar settings.json subset: banks, disabled[b], groups[b] (pin masks),
-   *   slotLocks[b][p] (bank masks), lockToBank, innerBankLock, innerLocks [[bank, pin1, pin2]], bcd[b], virtual[b].
-   * @param {{blocks(bank:number):boolean}} guard transmit guard (PttMonitor)
+   *   slotLocks[b][p] (bank masks), lockToBank, innerBankLock, innerLocks [[bank, pin1, pin2]], bcd[b], virtual[b],
+   *   outputRules (pause, delay).
+   * @param {{blocks(bank:number):boolean, transmits?(bank:number):boolean}} guard transmit guard (PttMonitor)
+   * @param {() => number} now ms
    */
-  constructor(settings, guard) {
+  constructor(settings, guard, now = Date.now) {
     this.banks = settings.banks;
     this.values = new Array(this.banks).fill(0);
     this.layout = new KeyLayout(this.banks, settings.bcd, settings.virtual);
     this.active = new Array(this.banks).fill(0); // virtual buttons that are on
     this.held = new Array(this.banks).fill(0); // relays that are on only because of them
+    this.waiting = new Array(this.banks).fill(0); // ordered, but not on yet
+    this.timing = new OutputTiming(settings.outputRules, this.layout, now);
+    this.inputs = null; // {on: (mask|null)[], radios, auto}: devices with inputs (Dc3Device)
     this.disabled = Array.from({ length: this.banks }, (_, b) => (settings.disabled || [])[b] || 0);
     this.groups = [];
     (settings.groups || []).forEach((masks, b) => (masks || []).forEach(m => { if (count(m) >= 2) this.groups.push({ bank: b, pins: m }); }));
@@ -128,8 +136,46 @@ class BankModel {
 
   #state(bank) { return { relays: this.values[bank], active: this.active[bank], held: this.held[bank] }; }
 
+  outputValue(bank) { return this.values[bank] & ~this.waiting[bank]; }
+
+  /** Switches what is due among the waiting relays. true = the status changed. */
+  poll() {
+    let changed = false;
+    for (let b = 0; b < this.banks; b++) {
+      if (!this.waiting[b]) continue;
+      const keyed = this.guard.blocks(b);
+      const { on, drop } = this.timing.due(b, this.waiting[b], { keyed, busy: keyed || Boolean(this.guard.transmits && this.guard.transmits(b)) });
+      if (!(on | drop)) continue;
+      this.waiting[b] &= ~(on | drop);
+      if (drop) this.#forget(b, drop);
+      changed = true;
+    }
+    return changed;
+  }
+
+  /** These relays are off for good; a virtual button that needs one of them is off as well (BankModel::without). */
+  #forget(bank, pins) {
+    this.active[bank] &= ~this.layout.buttonsUsing(bank, this.active[bank], pins);
+    this.values[bank] &= ~pins;
+    this.held[bank] &= this.values[bank] & this.layout.pinsOf(bank, this.active[bank]);
+  }
+
+  /** The board started again: relays that waited are lost (only what was on is restored), the rule overrides are off. */
+  restarted() {
+    for (let b = 0; b < this.banks; b++) {
+      const lost = this.waiting[b];
+      this.waiting[b] = 0;
+      if (lost) this.#forget(b, lost);
+    }
+    this.overrides = [false, false, false];
+    if (this.inputs) this.inputs.auto = (1 << this.inputs.radios) - 1;
+  }
+
   #put(bank, s) {
+    const before = this.outputValue(bank);
+    this.waiting[bank] = this.timing.holdBack(bank, before, this.waiting[bank], s.relays & 0xFFFF);
     this.values[bank] = s.relays & 0xFFFF;
+    this.timing.switched(bank, before, this.outputValue(bank));
     this.active[bank] = s.active & 0xFFFF;
     this.held[bank] = s.held & 0xFFFF;
     return true;
@@ -173,9 +219,24 @@ class BankModel {
   }
 
   statusFields() {
-    const parts = this.values.map((v, b) => `"B${b}":${v},`).join('');
+    const parts = this.values.map((_, b) => `"B${b}":${this.outputValue(b)},`).join('');
     const buttons = this.active.map((v, b) => (this.layout.hasButtons(b) ? `"V${b}":${v},` : '')).join('');
-    return `${parts}${buttons}"LockStatus":${this.deviceLocked},"Interlock":${this.lockDetected}`;
+    const waiting = this.waiting.map((v, b) => (this.timing.mayWait(b) ? `"W${b}":${v},` : '')).join('');
+    return `${parts}${buttons}${waiting}"LockStatus":${this.deviceLocked},"Interlock":${this.lockDetected}${this.#inputFields()}`;
+  }
+
+  #inputFields() {
+    if (!this.inputs) return '';
+    const banks = this.inputs.on.map((v, b) => `,"I${b}":${v}`).join('');
+    return `${banks}${this.inputs.radios ? `,"Auto":${this.inputs.auto}` : ''}`;
+  }
+
+  /** Band data automatic of radio 1-4; false = rejected (no such radio). */
+  setAuto(radio, on) {
+    if (!this.inputs || !(radio >= 1 && radio <= this.inputs.radios)) return false;
+    const mask = 1 << (radio - 1);
+    this.inputs.auto = on ? this.inputs.auto | mask : this.inputs.auto & ~mask;
+    return true;
   }
 
   #interlocked(pin, bank) {

@@ -9,6 +9,7 @@ const { Dc3Protocol, API_VERSION } = require('./Dc3Protocol');
 const { keep } = require('../keep');
 
 const WS_PATH = '/xxws';
+const OUTPUT_POLL_MS = 10; // relays that wait (settings outputRules)
 const MAX_WS_CLIENTS = 8;  // MongooseServer Options::maxWsClients
 const CORS = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Private-Network': 'true', Connection: 'close' };
 const PREFLIGHT = { ...CORS, 'Access-Control-Allow-Methods': 'GET, POST, OPTIONS', 'Access-Control-Allow-Headers': '*, Authorization' };
@@ -19,8 +20,9 @@ const PREFLIGHT = { ...CORS, 'Access-Control-Allow-Methods': 'GET, POST, OPTIONS
  * caesar devices also answer GET /api/settings and /api/info (read only, as far as SSA² needs labels).
  *
  * Simulation knobs: online, delayMs (every reply), reject (refuse switching), PTT press/release, apiVersion
- * (config "apiVersion": "<major>.<minor>" or null = firmware before API 1.0; default "1.1" for kind caesar, null for
- * kind porcellus).
+ * (config "apiVersion": "<major>.<minor>" or null = firmware before API 1.0; default "1.2" for kind caesar, null for
+ * kind porcellus), setInput (config "inputs": {"on": [mask | null per input bank], "radios": 0-4 with band data}).
+ * Settings "outputRules" pause and delay work (OutputTiming): such relays wait as "W<bank>" and are pushed when they go on.
  * Events: 'change' (state for the sim page), 'log' ({dir, via, text}).
  */
 class Dc3Device extends EventEmitter {
@@ -41,6 +43,7 @@ class Dc3Device extends EventEmitter {
       send: text => { this.#broadcast(text); this.#changed(); },
     });
     this.model = new BankModel(this.settings, this.ptt);
+    if (config.inputs) this.model.inputs = inputsOf(config.inputs);
     this.protocol = new Dc3Protocol(this.model, this.ptt, {
       broadcast: text => this.#broadcast(text),
       restart: ms => this.#restart(ms),
@@ -77,6 +80,7 @@ class Dc3Device extends EventEmitter {
     this.server = server;
     this.wss = wss;
     this.beacon.start();
+    if (this.model.timing.active) this.outputTimer = setInterval(() => this.pollOutputs(), OUTPUT_POLL_MS);
     this.#changed();
   }
 
@@ -85,6 +89,7 @@ class Dc3Device extends EventEmitter {
     const server = this.server;
     if (!server) return;
     this.server = null;
+    clearInterval(this.outputTimer);
     this.beacon.stop();
     for (const ws of this.sockets) ws.terminate();
     this.sockets.clear();
@@ -98,6 +103,23 @@ class Dc3Device extends EventEmitter {
 
   /** Simulated PTT input; false when the device has no such PTT or it is not connected. */
   setPtt(index, pressed) { const ok = this.ptt.set(index, !!pressed); this.#changed(); return ok; }
+
+  /** Relays that waited go on when their time is over; pushes the status. Runs by itself while the device is online. */
+  pollOutputs() {
+    if (!this.model.poll()) return;
+    this.#broadcast(this.model.statusJson());
+    this.#changed();
+  }
+
+  /** Inputs of an input bank: mask, or null = its chip does not answer. false = no such input bank. */
+  setInput(bank, mask) {
+    const { inputs } = this.model;
+    if (!inputs || !Number.isInteger(bank) || !(bank in inputs.on) || !validInput(mask)) return false;
+    inputs.on[bank] = mask;
+    this.#broadcast(this.model.statusJson());
+    this.#changed();
+    return true;
+  }
 
   /** Sim page: changes a bank like a local operator (rules apply). Pushes the status to the clients. */
   setBank(bank, value) {
@@ -118,7 +140,8 @@ class Dc3Device extends EventEmitter {
   snapshot() {
     return {
       name: this.name, kind: this.kind, host: this.host, port: this.port, online: this.online, delayMs: this.delayMs,
-      reject: this.reject, apiVersion: this.apiVersion, locked: this.model.deviceLocked, banks: this.model.banks, values: [...this.model.values],
+      reject: this.reject, apiVersion: this.apiVersion, locked: this.model.deviceLocked, banks: this.model.banks, values: this.model.values.map((_, b) => this.model.outputValue(b)),
+      waiting: [...this.model.waiting], inputs: this.model.inputs && { ...this.model.inputs, on: [...this.model.inputs.on] },
       buttons: [...this.model.active], bcd: this.settings.bcd, virtual: this.settings.virtual,
       titles: this.settings.titles, labels: this.settings.labels, groups: this.settings.groups,
       ptts: this.settings.ptts.map((p, i) => ({ bank: p.bank, pressed: this.ptt.active(i), busy: this.ptt.busy(i) })),
@@ -177,13 +200,16 @@ class Dc3Device extends EventEmitter {
 
   #restart(ms) {
     this.emit('log', { dir: 'out', via: 'sim', text: `restart in ${ms} ms` });
-    setTimeout(async () => { await this.stop(); setTimeout(() => this.start().catch(() => {}), 1000); }, ms);
+    setTimeout(async () => {
+      await this.stop();
+      this.model.restarted();
+      setTimeout(() => this.start().catch(() => {}), 1000);
+    }, ms);
   }
 
   #changed() { this.emit('change', this.snapshot()); }
 }
 
-/** caesar settings.json fields the simulator uses, with the defaults of web/index.html normalize(). */
 /** Path of a request, or null when its target is no URL ("//" makes `new URL` throw: that ended the process). */
 function pathOf(req) {
   try {
@@ -193,6 +219,15 @@ function pathOf(req) {
   }
 }
 
+const validInput = mask => mask === null || (Number.isInteger(mask) && mask >= 0 && mask <= 0xFFFF);
+
+/** Config "inputs" {on, radios}: the automatic of every radio is on after the start. */
+function inputsOf({ on = [0], radios = 0 }) {
+  if (!Array.isArray(on) || !on.every(validInput) || !Number.isInteger(radios) || radios < 0 || radios > 4) throw new Error('inputs must be {on: [0-65535 | null], radios: 0-4}');
+  return { on: [...on], radios, auto: (1 << radios) - 1 };
+}
+
+/** caesar settings.json fields the simulator uses, with the defaults of web/index.html normalize(). */
 function normalizeSettings(src) {
   const banks = src.banks || 4;
   const arr = (a, make) => Array.from({ length: banks }, (_, b) => (Array.isArray(a) && a[b] !== undefined ? a[b] : make(b)));
@@ -210,6 +245,7 @@ function normalizeSettings(src) {
     ptts: src.ptts || [],
     bcd: arr(src.bcd, () => []),
     virtual: arr(src.virtual, () => []),
+    ...(src.outputRules ? { outputRules: src.outputRules } : {}),
   };
 }
 

@@ -69,6 +69,26 @@ test('keys (API 1.1): BCD codes and virtual buttons over HTTP and WebSocket', ()
   }
 });
 
+test('inputs (API 1.2): I and Auto in the status, band data automatic over HTTP and WebSocket', () => {
+  const { on, radios } = contract.inputs.device;
+  const h = device({ inputs: { on, radios } });
+  for (const step of contract.inputs.http) checkHttp(step, h.protocol.handleHttp(step.path));
+  const w = device({ inputs: { on, radios } });
+  const sent = [];
+  w.protocol.broadcast = (text) => sent.push(text);
+  for (const step of contract.inputs.ws) {
+    const before = sent.length;
+    w.protocol.handleWs(step.send);
+    assert.deepEqual(sent.slice(before), step.replies, step.send);
+  }
+  assert.equal(h.setInput(1, 7), true);
+  assert.match(h.model.statusJson(), /"I0":5,"I1":7,"Auto":3/);
+  for (const [bank, mask] of [[2, 1], [0, 65536], [0, '1']]) assert.equal(h.setInput(bank, mask), false);
+  assert.equal(device().protocol.handleHttp('/Auto1/1').status, 404, 'firmware without inputs');
+  assert.equal(device({ inputs: { on: [0] } }).protocol.handleHttp('/Auto1/1').body, '{"Status": "Rejected"}', 'no band data');
+  assert.throws(() => device({ inputs: { on: 5 } }), /inputs must be/);
+});
+
 test('firmware before API 1.0 (porcellus): no ApiVersion, /ESPStatus unlocks (v1)', () => {
   const d = device({ kind: 'porcellus' });
   assert.equal(d.apiVersion, null);

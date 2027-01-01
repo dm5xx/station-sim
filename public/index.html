@@ -42,6 +42,7 @@ h2 .n{color:var(--gold);letter-spacing:.5px}
 .key{position:relative;min-height:48px;padding:6px 4px;border-radius:8px;border:1px solid var(--line);background:linear-gradient(180deg,#2a2e35,#1f2228);color:var(--text);font:600 13px system-ui,Segoe UI,Roboto,sans-serif;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;transition:transform .12s,box-shadow .15s,border-color .15s}
 .key .l2{font-size:11px;font-weight:500;opacity:.7}
 .key:hover{transform:translateY(-2px);border-color:var(--lime)}
+.key.waits{border:1px dashed var(--orange)}
 .key.on{background:linear-gradient(180deg,#46e046,#28a828);border-color:#5cff5c;color:#06170a;box-shadow:0 0 14px rgba(50,205,50,.45)}
 .key.shake{animation:shake .35s;border-color:var(--red)!important}
 @keyframes shake{20%,60%{transform:translateX(-4px)}40%,80%{transform:translateX(4px)}}
@@ -144,29 +145,30 @@ function renderDc3() {
       title: d.pttConnected ? 'Press / release PTT ' + (i + 1) : 'PTT configured, not connected',
       textContent: 'PTT ' + (i + 1) + ' (B' + p.bank + ')', onclick: () => post(path, { ptt: { index: i, pressed: !p.pressed } }),
     }, ' ', el('span', { className: 'ptt' + (p.pressed ? ' on' : p.busy ? ' hold' : '') })));
-    const extra = (b, key, on, label, title) => el('button', { className: 'key' + (on ? ' on' : ''), title: 'Bank ' + b + ' ' + title,
+    const code4 = (value, g) => (value >> 4 * g.group) & 15;
+    const extra = (b, key, on, waits, label, title) => el('button', { className: 'key' + (on ? ' on' : waits ? ' waits' : ''), title: 'Bank ' + b + ' ' + title + (waits ? ' (ordered, goes on later)' : ''),
       onclick: async ev => {
         const k = ev.currentTarget;
-        const r = await post(path, { key: { bank: b, key, on: !on } });
-        if (r && r.values && r.values[b] === d.values[b] && r.buttons[b] === d.buttons[b]) { k.classList.add('shake'); setTimeout(() => k.classList.remove('shake'), 400); }
+        const r = await post(path, { key: { bank: b, key, on: !on && !waits } });
+        if (r && r.values && r.values[b] === d.values[b] && r.buttons[b] === d.buttons[b] && r.waiting[b] === d.waiting[b]) { k.classList.add('shake'); setTimeout(() => k.classList.remove('shake'), 400); }
       } }, el('span', { textContent: label[0] }), el('span', { className: 'l2', textContent: label[1] }));
     const banks = d.values.map((v, b) => el('div', { className: 'bank' },
       el('div', { className: 'bhead' }, el('span', { className: 't', textContent: d.titles[b] }),
         el('span', { className: 'v', textContent: 'B' + b + ' = ' + v })),
       el('div', { className: 'keys' }, Array.from({ length: 16 }, (_, p) => {
         const [l1, l2] = d.labels[b][p];
-        const on = (v >> p) & 1;
-        return el('button', { className: 'key' + (on ? ' on' : ''), title: 'Bank ' + b + ' pin ' + p,
+        const on = (v >> p) & 1, waits = (d.waiting[b] >> p) & 1;
+        return el('button', { className: 'key' + (on ? ' on' : waits ? ' waits' : ''), title: 'Bank ' + b + ' pin ' + p + (waits ? ' (ordered, goes on later)' : ''),
           onclick: async ev => {
             const k = ev.currentTarget;
-            const r = await post(path, { bank: { bank: b, value: v ^ (1 << p) } });
-            if (r && r.values && r.values[b] === v) { k.classList.add('shake'); setTimeout(() => k.classList.remove('shake'), 400); }
+            const r = await post(path, { bank: { bank: b, value: (v | d.waiting[b]) ^ (1 << p) } });
+            if (r && r.values && r.values[b] === v && r.waiting[b] === d.waiting[b]) { k.classList.add('shake'); setTimeout(() => k.classList.remove('shake'), 400); }
           } }, el('span', { textContent: l1 }), el('span', { className: 'l2', textContent: l2 }));
       })),
       d.virtual[b].length ? el('div', { className: 'keys' }, d.virtual[b].map((x, i) =>
-        extra(b, 16 + i, (d.buttons[b] >> i) & 1, x.label, 'virtual button ' + i))) : null,
+        extra(b, 16 + i, ((d.buttons[b] >> i) & 1) && !(x.pins & d.waiting[b]), ((d.buttons[b] >> i) & 1) && (x.pins & d.waiting[b]), x.label, 'virtual button ' + i))) : null,
       d.bcd[b].map(g => el('div', { className: 'keys' }, g.codes.map(([code, l1, l2]) =>
-        extra(b, 32 + 16 * g.group + code, ((v >> 4 * g.group) & 15) === code, [l1, l2], (g.title || 'BCD group ' + g.group) + ' code ' + code))))));
+        extra(b, 32 + 16 * g.group + code, code4(v, g) === code && !code4(d.waiting[b], g), code4(v | d.waiting[b], g) === code && code4(d.waiting[b], g), [l1, l2], (g.title || 'BCD group ' + g.group) + ' code ' + code))))));
     return el('div', { className: 'card' + (d.online ? '' : ' off') },
       el('h2', {}, el('span', { className: 'n', textContent: d.name }), el('span', { className: 'l', textContent: d.kind + ' · ' + d.host + ':' + d.port }),
         el('span', { className: 'b ' + (d.online ? 'connected' : 'disconnected'), textContent: d.online ? 'online' : 'offline' }),
